@@ -1,0 +1,112 @@
+services:
+  mysql:
+    image: mysql:5.7.44
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root-dev-only}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-linxiang_coupon}
+      MYSQL_USER: ${MYSQL_USER:-linxiang}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-linxiang-dev-only}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+    ports:
+      - "3307:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./src/main/resources/db/linxiang_coupon.sql:/docker-entrypoint-initdb.d/01-linxiang-coupon.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7.2-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  namesrv:
+    image: apache/rocketmq:4.9.7
+    command: sh mqnamesrv
+    ports:
+      - "9876:9876"
+
+  broker:
+    image: apache/rocketmq:4.9.7
+    # The official image runs as uid 3000, while a newly-created named volume
+    # is root-owned. Run the local development broker as root so it can
+    # initialize commitlog/consumequeue files on first boot.
+    user: root
+    command: sh mqbroker -c /home/rocketmq/rocketmq-4.9.7/conf/broker.conf
+    environment:
+      NAMESRV_ADDR: namesrv:9876
+      # OpenJDK 8u372 in the 4.9.7 image crashes while reading cgroup-v2
+      # memory metrics on current Docker Desktop. Disable that broken probe.
+      JAVA_OPT_EXT: -XX:-UseContainerSupport
+    ports:
+      - "10909:10909"
+      - "10911:10911"
+    volumes:
+      - ./deploy/rocketmq/broker.conf:/home/rocketmq/rocketmq-4.9.7/conf/broker.conf:ro
+      - rocketmq_store:/home/rocketmq/store
+    depends_on:
+      - namesrv
+    healthcheck:
+      test: ["CMD-SHELL", "sh mqadmin clusterList -n namesrv:9876 2>/dev/null | grep -q broker-a"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  mq-init:
+    image: apache/rocketmq:4.9.7
+    user: root
+    # 死信 Topic 预建为可读（-p 6）：Broker 自动建的 DLQ 权限是 2（只写），死信消费者读不到
+    command: ["sh", "-c", "sh mqadmin updateTopic -n namesrv:9876 -c DefaultCluster -t order-seckill-topic && sh mqadmin updateTopic -n namesrv:9876 -c DefaultCluster -t %DLQ%order-consumer-group -r 1 -w 1 -p 6"]
+    depends_on:
+      broker:
+        condition: service_healthy
+
+  app:
+    build: .
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-linxiang_coupon}
+      MYSQL_USER: ${MYSQL_USER:-linxiang}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-linxiang-dev-only}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      ROCKETMQ_NAME_SERVER: namesrv:9876
+      SECKILL_MODE: ${SECKILL_MODE:-A}
+      SECKILL_ZONE_ID: ${SECKILL_ZONE_ID:-Asia/Shanghai}
+      SECKILL_RATE_LIMIT_MAX_REQUESTS: ${SECKILL_RATE_LIMIT_MAX_REQUESTS:-5}
+      CANAL_ENABLED: "false"
+      ADMIN_USER_IDS: ${ADMIN_USER_IDS:-}
+    ports:
+      - "8081:8081"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      namesrv:
+        condition: service_started
+      broker:
+        condition: service_healthy
+      mq-init:
+        condition: service_completed_successfully
+
+volumes:
+  mysql_data:
+  redis_data:
+  rocketmq_store:

@@ -1,0 +1,12 @@
+# Commandstats
+cmdstat_ping:calls=2,usec=4,usec_per_call=2.00,rejected_calls=0,failed_calls=0
+cmdstat_config|resetstat:calls=1,usec=36,usec_per_call=36.00,rejected_calls=0,failed_calls=0
+cmdstat_pexpire:calls=1,usec=2,usec_per_call=2.00,rejected_calls=0,failed_calls=0
+cmdstat_exists:calls=1,usec=1,usec_per_call=1.00,rejected_calls=0,failed_calls=0
+cmdstat_hexists:calls=2,usec=9,usec_per_call=4.50,rejected_calls=0,failed_calls=0
+cmdstat_pfadd:calls=20000,usec=13784,usec_per_call=0.69,rejected_calls=0,failed_calls=0
+cmdstat_eval:calls=2,usec=171,usec_per_call=85.50,rejected_calls=0,failed_calls=0
+cmdstat_publish:calls=1,usec=2,usec_per_call=2.00,rejected_calls=0,failed_calls=0
+cmdstat_del:calls=1,usec=2,usec_per_call=2.00,rejected_calls=0,failed_calls=0
+cmdstat_hincrby:calls=2,usec=10,usec_per_call=5.00,rejected_calls=0,failed_calls=0
+cmdstat_hgetall:calls=20000,usec=36876,usec_per_call=1.84,rejected_calls=0,failed_calls=0

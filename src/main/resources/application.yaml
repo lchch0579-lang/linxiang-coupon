@@ -1,0 +1,63 @@
+server:
+  port: ${SERVER_PORT:8081}
+security:
+  # Server-side IDs only; empty by default, never accept roles from a request body.
+  admin-user-ids: ${ADMIN_USER_IDS:}
+uploads:
+  directory: ${UPLOAD_DIR:./data/uploads}
+spring:
+  application:
+    name: linxiang-coupon
+  datasource:
+    driver-class-name: com.mysql.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:linxiang_coupon}?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:linxiang}
+    password: ${MYSQL_PASSWORD:}
+  redis:
+    host: ${REDIS_HOST:127.0.0.1}
+    port: ${REDIS_PORT:6379}
+    password: ${REDIS_PASSWORD:}
+    # 命令超时：不配置时 Lettuce 默认等 60 秒，Redis 一卡请求线程就全被占住。
+    # 秒杀 Lua 超时后抛异常，事务消息返回 UNKNOW，交给 Broker 回查标记。
+    timeout: ${REDIS_TIMEOUT:2s}
+    lettuce:
+      pool:
+        max-active: 10
+        max-idle: 10
+        min-idle: 1
+        time-between-eviction-runs: 10s
+  jackson:
+    default-property-inclusion: non_null # JSON处理时忽略非空字段
+mybatis-plus:
+  type-aliases-package: com.linxiang.coupon.entity # 别名扫描包
+# ===== RocketMQ 消息队列 =====
+rocketmq:
+  name-server: ${ROCKETMQ_NAME_SERVER:127.0.0.1:9876}
+  # 死信消费者：%DLQ%order-consumer-group → tb_mq_dead_letter + [ALERT][DLQ] 告警
+  dlq-consumer:
+    enabled: ${ROCKETMQ_DLQ_CONSUMER_ENABLED:true}
+canal:
+  # 未部署 Canal 时不启动 binlog 消费者，基础服务仍可正常启动。
+  enabled: ${CANAL_ENABLED:false}
+  # 多副本部署时必须给每个实例注入唯一 APP_INSTANCE_ID（例如 Pod name）。
+  consumer-group: canal-cache-${APP_INSTANCE_ID:local}
+# ===== 秒杀方案：A=入口预扣+事务消息；B=限流入队+消费者校验 =====
+seckill:
+  mode: ${SECKILL_MODE:A}
+  # 优惠券时间字段是 LocalDateTime，发布到 Redis 前必须按固定业务时区解释。
+  zone-id: ${SECKILL_ZONE_ID:Asia/Shanghai}
+  # 库存回补 Outbox 最多失败次数（指数退避 1m→30m），超过转 FAILED + [ALERT][OUTBOX]
+  outbox:
+    max-retries: ${SECKILL_OUTBOX_MAX_RETRIES:10}
+  # 对账补发 CREATE 的上限（按 voucherId+userId），超过转人工 + [ALERT][RECONCILE]
+  reconcile:
+    max-resend: ${SECKILL_RECONCILE_MAX_RESEND:5}
+  # 二级限流第二层：业务滑动窗口（第一层在 OpenResty 网关令牌桶）
+  rate-limit:
+    sliding-window:
+      enabled: ${SECKILL_RATE_LIMIT_ENABLED:true}
+      window-ms: ${SECKILL_RATE_LIMIT_WINDOW_MS:1000}      # 窗口 1 秒
+      max-requests: ${SECKILL_RATE_LIMIT_MAX_REQUESTS:5}   # 同一用户窗口内最多 5 次秒杀请求
+logging:
+  level:
+    com.linxiang.coupon: info

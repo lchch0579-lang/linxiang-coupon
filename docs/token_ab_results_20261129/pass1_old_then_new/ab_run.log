@@ -1,0 +1,10 @@
+[old] app ready (http 200)
+[old] seeded 2005 keys
+{"label": "old run1", "requests": 20000, "qps": 3508, "p50": 54.8, "p99": 105.7, "ok_rate": 1, "redis_cmds_per_req": 3.001, "per_req": {"hgetall": 1.0, "pexpire": 1.0, "pfadd": 1.0, "ping": 0.001}}
+{"label": "old run2", "requests": 20000, "qps": 5001, "p50": 32.4, "p99": 117.5, "ok_rate": 1, "redis_cmds_per_req": 3.0, "per_req": {"hgetall": 1.0, "pexpire": 1.0, "pfadd": 1.0}}
+[old] expire calls during run2 = 
+[new] app ready (http 200)
+[new] seeded 2005 keys
+{"label": "new run1", "requests": 20000, "qps": 5779, "p50": 32.1, "p99": 77.0, "ok_rate": 1, "redis_cmds_per_req": 2.0, "per_req": {"hgetall": 1.0, "pfadd": 1.0}}
+{"label": "new run2", "requests": 20000, "qps": 7447, "p50": 24.2, "p99": 67.3, "ok_rate": 1, "redis_cmds_per_req": 2.001, "per_req": {"hgetall": 1.0, "pfadd": 1.0}}
+[new] expire calls during run2 = 

@@ -1,0 +1,4 @@
+[after] app ready (http 200)
+[after] vouchers 2 3 4
+{"label": "after run1", "qps": 2166, "avg": 91.4, "p95": 258.2, "p99": 374.7, "won": 1000, "rejected": 19000, "young_gc": 5, "young_gc_total_ms": 90.0, "young_gc_max_ms": 30.0, "full_gc": 0, "full_gc_max_ms": 0}  db(orders,users,stock)=[1000	1000	0] redis_stock=0
+{"label": "after run2", "qps": 2741, "avg": 72.1, "p95": 181.6, "p99": 263.0, "won": 1000, "rejected": 19000, "young_gc": 4, "young_gc_total_ms": 110.0, "young_gc_max_ms": 40.0, "full_gc": 0, "full_gc_max_ms": 0}  db(orders,users,stock)=[1000	1000	0] redis_stock=0

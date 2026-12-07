@@ -1,0 +1,10 @@
+[new] app ready (http 200)
+[new] seeded 2005 keys
+{"label": "new run1", "requests": 20000, "qps": 4493, "p50": 37.3, "p99": 124.3, "ok_rate": 1, "redis_cmds_per_req": 2.0, "per_req": {"hgetall": 1.0, "pfadd": 1.0}}
+{"label": "new run2", "requests": 20000, "qps": 7210, "p50": 24.7, "p99": 72.4, "ok_rate": 1, "redis_cmds_per_req": 2.001, "per_req": {"hgetall": 1.0, "pfadd": 1.0}}
+[new] run2 expire/evalsha calls: cmdstat_pexpire:calls=1
+[old] app ready (http 200)
+[old] seeded 2005 keys
+{"label": "old run1", "requests": 20000, "qps": 4704, "p50": 34.7, "p99": 144.7, "ok_rate": 1, "redis_cmds_per_req": 3.0, "per_req": {"hgetall": 1.0, "pexpire": 1.0, "pfadd": 1.0}}
+{"label": "old run2", "requests": 20000, "qps": 6527, "p50": 27.8, "p99": 74.8, "ok_rate": 1, "redis_cmds_per_req": 3.001, "per_req": {"hgetall": 1.0, "pexpire": 1.0, "pfadd": 1.0}}
+[old] run2 expire/evalsha calls: cmdstat_pexpire:calls=20001

@@ -1,0 +1,52 @@
+# Isolated and disposable. Never combine this file with the normal Compose stack.
+name: linxiang-fault-drill
+services:
+  mysql:
+    image: mysql:5.7.44
+    container_name: linxiang-drill-mysql
+    labels: {io.linxiang.fault-drill: isolated}
+    environment:
+      MYSQL_ROOT_PASSWORD: drill-only-password
+      MYSQL_DATABASE: linxiang_drill
+      TZ: Asia/Shanghai
+    ports: ["127.0.0.1:13317:3306"]
+    volumes:
+      - mysql_drill:/var/lib/mysql
+      - ../../src/main/resources/db/linxiang_coupon.sql:/docker-entrypoint-initdb.d/01.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, "mysqladmin ping -h localhost -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+  redis:
+    image: redis:7.2-alpine
+    container_name: linxiang-drill-redis
+    labels: {io.linxiang.fault-drill: isolated}
+    command: [redis-server, --appendonly, 'yes', --appendfsync, always]
+    ports: ["127.0.0.1:16391:6379"]
+    volumes: [redis_drill:/data]
+  namesrv:
+    image: apache/rocketmq:4.9.7
+    container_name: linxiang-drill-namesrv
+    labels: {io.linxiang.fault-drill: isolated}
+    environment:
+      JAVA_OPT_EXT: -XX:-UseContainerSupport -Xms128m -Xmx128m -Xmn64m
+    command: sh mqnamesrv
+    ports: ["127.0.0.1:19877:9876"]
+  broker:
+    image: apache/rocketmq:4.9.7
+    container_name: linxiang-drill-broker
+    labels: {io.linxiang.fault-drill: isolated}
+    user: root
+    environment:
+      JAVA_OPT_EXT: -XX:-UseContainerSupport -Xms256m -Xmx256m -Xmn128m
+    command: sh mqbroker -c /home/rocketmq/rocketmq-4.9.7/conf/broker.conf
+    ports: ["127.0.0.1:20921:20921", "127.0.0.1:20919:20919"]
+    volumes:
+      - ./broker.conf:/home/rocketmq/rocketmq-4.9.7/conf/broker.conf:ro
+      - mq_drill:/home/rocketmq/store
+    depends_on: [namesrv]
+volumes:
+  mysql_drill:
+  redis_drill:
+  mq_drill:

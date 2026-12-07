@@ -1,0 +1,76 @@
+name: linxiang-loadtest
+services:
+  mysql:
+    image: mysql:5.7.44
+    environment:
+      MYSQL_ROOT_PASSWORD: root-loadtest
+      MYSQL_DATABASE: linxiang_coupon
+      MYSQL_USER: linxiang
+      MYSQL_PASSWORD: linxiang-loadtest
+      TZ: Asia/Shanghai
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_general_ci", "--max-connections=500"]
+    ports: ["3317:3306"]
+    volumes:
+      - ../../src/main/resources/db/linxiang_coupon.sql:/docker-entrypoint-initdb.d/01-linxiang-coupon.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -proot-loadtest --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+  redis:
+    image: redis:7.2-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports: ["6389:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  namesrv:
+    image: apache/rocketmq:4.9.7
+    command: sh mqnamesrv
+  broker:
+    image: apache/rocketmq:4.9.7
+    user: root
+    command: sh mqbroker -c /home/rocketmq/rocketmq-4.9.7/conf/broker.conf
+    environment:
+      NAMESRV_ADDR: namesrv:9876
+      JAVA_OPT_EXT: -XX:-UseContainerSupport
+    volumes:
+      - ../rocketmq/broker.conf:/home/rocketmq/rocketmq-4.9.7/conf/broker.conf:ro
+    depends_on: [namesrv]
+    healthcheck:
+      test: ["CMD-SHELL", "sh mqadmin clusterList -n namesrv:9876 2>/dev/null | grep -q broker-a"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+  mq-init:
+    image: apache/rocketmq:4.9.7
+    user: root
+    # 死信 Topic 预建为可读（-p 6）：Broker 自动建的 DLQ 权限是 2（只写），死信消费者读不到
+    command: ["sh", "-c", "sh mqadmin updateTopic -n namesrv:9876 -c DefaultCluster -t order-seckill-topic && sh mqadmin updateTopic -n namesrv:9876 -c DefaultCluster -t %DLQ%order-consumer-group -r 1 -w 1 -p 6"]
+    depends_on:
+      broker: {condition: service_healthy}
+  app:
+    build: .
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_DATABASE: linxiang_coupon
+      MYSQL_USER: linxiang
+      MYSQL_PASSWORD: linxiang-loadtest
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      ROCKETMQ_NAME_SERVER: namesrv:9876
+      SECKILL_MODE: A
+      JAVA_TOOL_OPTIONS: "-XX:+PrintGCDetails -XX:+PrintGCDateStamps -Xloggc:/tmp/gc.log"
+      SECKILL_ZONE_ID: Asia/Shanghai
+      CANAL_ENABLED: "false"
+      ADMIN_USER_IDS: "1"
+    ports: ["8091:8081"]
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      broker: {condition: service_healthy}
+      mq-init: {condition: service_completed_successfully}

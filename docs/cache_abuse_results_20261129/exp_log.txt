@@ -1,0 +1,30 @@
+== 噪声：空闲 10 秒的 MySQL SELECT 增量
+idle_10s=1
+== A1 穿透：2 万次请求，每次一个随机的不存在 ID（100 并发）
+main random: mysql_selects=2 qps=1877 p99=334.0ms
+baseline random: mysql_selects=20001 qps=2535 p99=125.9ms
+== A2 穿透：2 万次请求，在 100 个固定的不存在 ID 里轮换
+main fixed100: mysql_selects=6 qps=4113 p99=49.0ms
+baseline fixed100: mysql_selects=105 qps=6921 p99=33.1ms
+== A3 击穿（key 不存在，走互斥锁）：200 并发同时查同一商铺
+mutex shop=1 mysql_selects=2
+mutex shop=2 mysql_selects=2
+mutex shop=3 mysql_selects=2
+mutex shop=4 mysql_selects=2
+mutex shop=5 mysql_selects=3
+== A4 击穿对照（基线路径：只有空值缓存，没有互斥锁）
+baseline shop=11 mysql_selects=24
+baseline shop=12 mysql_selects=25
+baseline shop=13 mysql_selects=39
+baseline shop=11 mysql_selects=14
+baseline shop=12 mysql_selects=15
+== A5 逻辑过期：Redis 里是已过期的旧值，200 并发同时查
+logical shop=6 mysql_selects=6 rebuilt=yes
+logical shop=7 mysql_selects=2 rebuilt=yes
+logical shop=8 mysql_selects=2 rebuilt=yes
+logical shop=9 mysql_selects=2 rebuilt=yes
+logical shop=10 mysql_selects=3 rebuilt=yes
+== B 同一用户并发多次：1000 个用户每人连发 10 次，库存 1000
+requests=10000 won=1000 limited_429=4994 repeat_rejected=3978 other_fail=28 qps=975 p99=1322.2ms
+db: orders=1000 users=1000 max_orders_per_user=1 db_stock=0
+redis_stock=0
